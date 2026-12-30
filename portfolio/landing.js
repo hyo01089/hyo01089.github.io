@@ -1,5 +1,5 @@
 // 랜딩의 두 원. 반지름과 기울기는 원본 시안(1500 × 1042)에서 잰 값입니다.
-const TEXT = 'HONG JINPYO UXUI DESIGN PORTFOLIO 2025';
+const TEXT = 'HONG JINPYO UXUI DESIGN PORTFOLIO 2027';
 const REPEAT = 5;
 
 // ── 여기 숫자만 바꾸면 움직임이 달라집니다 ──
