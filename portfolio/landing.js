@@ -204,7 +204,7 @@ function makeSwap(el) {
 }
 
 // ── 레쥬메: MISSION 붓칠 ──
-const PAINT = 2000;  // 붓칠 전체 시간(ms)
+const PAINT = 1500;  // 붓칠 전체 시간(ms)
 
 // 지그재그 여섯 획. [끝점 x, y, 휘는 정도]. 붓 굵기는 index.html의 stroke-width.
 const STROKES = [[134, 786], [282, 685, 12], [196, 846, 10], [432, 684, 16], [300, 880, 10], [540, 738, 16], [428, 872, 10]];
