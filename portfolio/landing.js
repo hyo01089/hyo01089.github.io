@@ -8,12 +8,14 @@ const line = {
   roamX: .34, roamY: .30,                       // 돌아다니는 범위(화면 비율)
   lapX: 34, lapY: 25,                           // 좌우, 상하로 한 번 오가는 시간(초)
   turn: 48,                                     // 한 바퀴 도는 시간(초)
+  min: .35, max: 1.25, lapSize: 19,             // 가장 작을 때, 가장 클 때(원본 = 1), 커졌다 작아지는 시간(초)
 };
 const words = {
   x: .573, y: .722, a: 558, b: 198, tilt: 8.5,
   roamX: .32, roamY: .32,
   lapX: 27, lapY: 38,
   turn: -36,                                    // 음수는 반대 방향
+  min: .5, max: 1.6, lapSize: 23,
   flow: 26,                                     // 글자가 선을 따라 흐르는 속도(px/초)
 };
 
@@ -26,7 +28,10 @@ let W, H, S, path, glyphs;
 function place(o, t) {
   const swing = (home, range, lap) =>
     .5 + range * Math.sin(Math.asin((home - .5) / range) + t / lap * TAU);
+  // 크기는 비율로 오가야 커질 때와 작아질 때의 속도가 같게 느껴집니다. t = 0에서 정확히 1배.
+  const mid = Math.log(o.min * o.max) / 2, half = Math.log(o.max / o.min) / 2;
   return {
+    k: Math.exp(mid + half * Math.sin(Math.asin(-mid / half) + t / o.lapSize * TAU)),
     x: W * swing(o.x, o.roamX, o.lapX),
     y: H * swing(o.y, o.roamY, o.lapY),
     r: o.tilt / 360 * TAU + t / o.turn * TAU,
@@ -75,7 +80,7 @@ function draw(t) {
 
   const w = place(words, t), a = words.a * S, b = words.b * S;
   ctx.save();
-  ctx.translate(w.x, w.y); ctx.rotate(w.r);
+  ctx.translate(w.x, w.y); ctx.rotate(w.r); ctx.scale(w.k, w.k);
   ctx.fillStyle = '#000'; ctx.textAlign = 'center';
   ctx.font = `600 ${21 * S}px Pretendard, sans-serif`;
   for (const g of glyphs) {
@@ -89,7 +94,7 @@ function draw(t) {
 
   const l = place(line, t);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(4 * S, 2.5);
-  ctx.beginPath(); ctx.ellipse(l.x, l.y, line.a * S, line.b * S, l.r, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(l.x, l.y, line.a * S * l.k, line.b * S * l.k, l.r, 0, TAU); ctx.stroke();
 }
 
 let time = 0, last = 0;
