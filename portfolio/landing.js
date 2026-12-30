@@ -4,16 +4,16 @@ const TEXT = 'HONG JINPYO UXUI DESIGN PORTFOLIO 2025';
 // ── 여기 숫자만 바꾸면 모양과 움직임이 달라집니다 ──
 const band = {              // 글자 링
   x: .455, y: .385,         // 중심(화면 비율)
-  size: 620,                // 반지름(1500px 화면 기준)
+  size: 575,                // 반지름(1500px 화면 기준)
   repeat: 5,                // 문구가 반복되는 횟수. 줄이면 글자가 커집니다
   lap: 60,                  // 글자가 시계방향으로 한 바퀴 도는 시간(초)
 };
-const tall = { x: .43, y: .7, repeat: 3 }; // 휴대폰처럼 세로로 긴 화면일 때
-const view = { lift: 27, roll: 8.5, far: 2.4 }; // 내려다보는 각도, 기울기(도), 카메라 거리(작을수록 원근이 강함)
+const tall = { x: .45, y: .68, repeat: 3 }; // 휴대폰처럼 세로로 긴 화면일 때
+const view = { lift: 19, roll: 8.5, far: 1.8 }; // 내려다보는 각도, 기울기(도), 카메라 거리(작을수록 원근이 강함)
 const link = {              // 흰 고리 (크기는 띠 반지름에 대한 비율)
-  // 아래 범위(at ± slide = -55~0, tip ± sway = 0~55) 안에서는 앞쪽 글자는 늘 흰 고리 위에, 뒤쪽 글자는 늘 아래에 있습니다.
-  size: .56, thick: .021,
-  at: -28, slide: 27, lapSlide: 26, // 띠의 어느 쪽에 걸리는지(도, 0 = 오른쪽, -90 = 앞), 미끄러지는 범위(도)와 시간(초)
+  // 아래 범위(at ± slide = -56~-4, tip ± sway = 1~53) 안에서는 앞쪽 글자는 늘 흰 고리 위에, 뒤쪽 글자는 늘 아래에 있습니다.
+  size: .5, thick: .021,
+  at: -30, slide: 26, lapSlide: 26, // 띠의 어느 쪽에 걸리는지(도, 0 = 오른쪽, -90 = 앞), 미끄러지는 범위(도)와 시간(초)
   tip: 27, sway: 26, lapSway: 17,   // 기운 각도(도), 흔들리는 범위(도)와 시간(초)
 };
 
@@ -99,7 +99,7 @@ function setup() {
 
   const upright = W / H < 1.25, spot = upright ? { ...band, ...tall } : band;
   scene.spot = spot;
-  scene.R = upright ? W * .47 : band.size * Math.min(W / 1500, H / 860);
+  scene.R = upright ? W * .46 : band.size * Math.min(W / 1500, H / 860);
 
   // 문구 한 번을 텍스처 한 장에. 띠의 높이는 글자 크기에 맞춥니다.
   const ink = document.createElement('canvas'), c = ink.getContext('2d');
