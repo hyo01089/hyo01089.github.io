@@ -8,14 +8,14 @@ const line = {
   roamX: .34, roamY: .30,                       // 돌아다니는 범위(화면 비율)
   lapX: 34, lapY: 25,                           // 좌우, 상하로 한 번 오가는 시간(초)
   turn: 48,                                     // 한 바퀴 도는 시간(초)
-  min: .35, max: 1.25, lapSize: 19,             // 가장 작을 때, 가장 클 때(원본 = 1), 커졌다 작아지는 시간(초)
+  min: .7, max: 1.25, lapSize: 19,             // 가장 작을 때, 가장 클 때(원본 = 1), 커졌다 작아지는 시간(초)
 };
 const words = {
   x: .573, y: .722, a: 558, b: 198, tilt: 8.5,
   roamX: .32, roamY: .32,
   lapX: 27, lapY: 38,
   turn: -36,                                    // 음수는 반대 방향
-  min: .5, max: 1.6, lapSize: 23,
+  min: .8, max: 1.6, lapSize: 23,
   flow: 26,                                     // 글자가 선을 따라 흐르는 속도(px/초)
 };
 
