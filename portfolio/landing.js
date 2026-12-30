@@ -1,11 +1,11 @@
-// 랜딩의 두 링. 글자가 새겨진 띠와 흰 고리가 체인처럼 서로 걸려 있습니다. (WebGL)
+// 랜딩의 두 링. 둥글게 도는 글자와 흰 고리가 체인처럼 서로 걸려 있습니다. (WebGL)
 const TEXT = 'HONG JINPYO UXUI DESIGN PORTFOLIO 2025';
 
 // ── 여기 숫자만 바꾸면 모양과 움직임이 달라집니다 ──
-const band = {              // 글자 띠
+const band = {              // 글자 링
   x: .455, y: .385,         // 중심(화면 비율)
   size: 620,                // 반지름(1500px 화면 기준)
-  repeat: 5,                // 문구가 반복되는 횟수. 줄이면 글자와 띠가 커집니다
+  repeat: 5,                // 문구가 반복되는 횟수. 줄이면 글자가 커집니다
   lap: 60,                  // 글자가 시계방향으로 한 바퀴 도는 시간(초)
 };
 const tall = { x: .43, y: .7, repeat: 3 }; // 휴대폰처럼 세로로 긴 화면일 때
@@ -26,34 +26,28 @@ let W, H, time = 0, scene;
 const VERT = `#version 300 es
 in vec3 pos, normal; in vec2 uv;
 uniform mat3 turn; uniform vec3 shift; uniform vec2 centre, half_; uniform float R, far;
-out vec3 n; out vec2 t;
+out vec3 n, eye; out vec2 t;
 void main() {
   vec3 p = (turn * pos + shift) * R;           // z는 보는 사람 쪽
   float w = 1. - p.z / (far * R);
   gl_Position = vec4(centre * w + p.xy / half_, -p.z / (far * R) * w, w);
+  eye = vec3(0., 0., far * R) - p;
   n = turn * normal; t = uv;
 }`;
 const FRAG = `#version 300 es
 precision highp float;
-in vec3 n; in vec2 t;
+in vec3 n, eye; in vec2 t;
 uniform sampler2D ink; uniform float kind, flow; uniform float rep;
 out vec4 c;
 void main() {
-  vec3 N = normalize(n);
-  float lit = clamp(dot(N, normalize(vec3(-.45, .75, .6))) * .5 + .5, 0., 1.);
-  vec3 col;
   if (kind < .5) {                              // 흰 고리
-    col = mix(vec3(.50, .51, .97), vec3(1.), smoothstep(.12, .62, lit));
-  } else if (kind < 1.5) {                      // 띠의 바깥면
-    col = mix(vec3(.27, .28, .90), vec3(.55, .56, 1.), smoothstep(.25, .95, lit));
-  } else if (kind < 2.5) {                      // 띠의 안쪽면
-    col = mix(vec3(.25, .26, .84), vec3(.38, .39, .99), smoothstep(.2, .9, lit));
-  } else col = vec3(.74, .75, 1.);              // 띠의 테두리
-  if (kind > .5 && kind < 2.5) {
-    vec2 q = vec2((kind < 1.5 ? 1. : -1.) * (t.x + flow) * rep, t.y);
-    col = mix(col, vec3(0.), texture(ink, q).a);
+    float lit = clamp(dot(normalize(n), normalize(vec3(-.45, .75, .6))) * .5 + .5, 0., 1.);
+    c = vec4(mix(vec3(.50, .51, .97), vec3(1.), smoothstep(.12, .62, lit)), 1.);
+    return;
   }
-  c = vec4(col, 1.);
+  // 글자. 바깥면(1)과 안쪽면(2) 중 보는 사람을 향한 쪽만 그려서 뒤집힌 글자가 없습니다.
+  if (dot(n, eye) <= 0.) discard;
+  c = vec4(0., 0., 0., texture(ink, vec2((kind < 1.5 ? 1. : -1.) * (t.x + flow) * rep, t.y)).a);
 }`;
 
 function build() {
@@ -67,6 +61,7 @@ function build() {
   ['pos', 'normal', 'uv'].forEach((name, i) => gl.bindAttribLocation(program, i, name));
   gl.linkProgram(program); gl.useProgram(program);
   gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const at = {};
   for (const name of ['turn', 'shift', 'centre', 'half_', 'R', 'far', 'kind', 'flow', 'rep']) at[name] = gl.getUniformLocation(program, name);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -124,16 +119,12 @@ function setup() {
 
   if (scene.repeat === spot.repeat && scene.tile === ink.height) return;
   scene.repeat = spot.repeat; scene.tile = ink.height;
-  const h = TAU / spot.repeat * ink.height / ink.width / 2, inner = 1 - .022;
+  const h = TAU / spot.repeat * ink.height / ink.width / 2;
   const wall = (r, side) => mesh(240, 1, (i, j) => {
     const a = i * TAU, x = Math.cos(a), y = Math.sin(a);
     return [x * r, y * r, h - j * 2 * h, x * side, y * side, 0, i, j];
   });
-  const rim = (z, up) => mesh(240, 1, (i, j) => {
-    const a = i * TAU, r = j ? 1 : inner;
-    return [Math.cos(a) * r, Math.sin(a) * r, z, 0, 0, up, 0, 0];
-  });
-  scene.band = [[1, wall(1, 1)], [2, wall(inner, -1)], [3, rim(h, 1)], [3, rim(-h, -1)]];
+  scene.band = [[2, wall(1, -1)], [1, wall(1, 1)]];
   scene.link = [[0, mesh(240, 24, (i, j) => {
     const a = i * TAU, b = j * TAU, x = Math.cos(a), y = Math.sin(a), k = Math.cos(b), r = link.size + link.thick * k;
     return [x * r, y * r, Math.sin(b) * link.thick, x * k, y * k, Math.sin(b), 0, 0];
@@ -163,7 +154,6 @@ function draw() {
       gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
     }
   };
-  put(scene.band, [world([1, 0, 0]), world([0, 1, 0]), world([0, 0, 1])], [0, 0, 0]);
 
   // 흰 고리의 중심은 늘 띠 위에 있고, 띠를 감싸는 방향으로 서 있어서 빠지지 않습니다.
   const a = (link.at + link.slide * Math.sin(time / link.lapSlide * TAU)) * RAD;
@@ -172,6 +162,7 @@ function draw() {
   const rise = [along[0] * Math.sin(b), along[1] * Math.sin(b), Math.cos(b)];
   const face = [along[0] * -Math.cos(b), along[1] * -Math.cos(b), Math.sin(b)];
   put(scene.link, [world(outward), world(rise), world(face)], world(outward));
+  put(scene.band, [world([1, 0, 0]), world([0, 1, 0]), world([0, 0, 1])], [0, 0, 0]);
 }
 
 let last = 0, seen = true, running = false, begun = 0;
