@@ -19,6 +19,10 @@ const words = {
   flow: 26,                                     // 글자가 선을 따라 흐르는 속도(px/초)
 };
 
+// 원근감: 가장 멀 때(작을 때)와 가장 가까울 때(클 때)의 속도 배율.
+// 이동, 회전, 크기 변화가 모두 이 배율을 따릅니다. 둘 다 1이면 늘 같은 속도입니다.
+const speed = { far: 3, near: .8 };
+
 const canvas = document.getElementById('rings');
 const ctx = canvas.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,6 +40,12 @@ function place(o, t) {
     y: H * swing(o.y, o.roamY, o.lapY),
     r: o.tilt / 360 * TAU + t / o.turn * TAU,
   };
+}
+
+// 원마다 자기 시계(o.t)가 있고, 작을수록 시계가 빨리 갑니다.
+function advance(o, dt) {
+  const near = Math.log(place(o, o.t).k / o.min) / Math.log(o.max / o.min); // 0 = 멀다, 1 = 가깝다
+  o.t += dt * (speed.far + (speed.near - speed.far) * near);
 }
 
 function setup() {
@@ -75,16 +85,16 @@ function angleAt(d) {
   return p.t + (q.t - p.t) * (d - p.d) / (q.d - p.d);
 }
 
-function draw(t) {
+function draw() {
   ctx.clearRect(0, 0, W, H);
 
-  const w = place(words, t), a = words.a * S, b = words.b * S;
+  const w = place(words, words.t), a = words.a * S, b = words.b * S;
   ctx.save();
   ctx.translate(w.x, w.y); ctx.rotate(w.r); ctx.scale(w.k, w.k);
   ctx.fillStyle = '#000'; ctx.textAlign = 'center';
   ctx.font = `600 ${21 * S}px Pretendard, sans-serif`;
   for (const g of glyphs) {
-    const k = angleAt(g.d + t * words.flow * S), c = Math.cos(k), s = Math.sin(k);
+    const k = angleAt(g.d + words.t * words.flow * S), c = Math.cos(k), s = Math.sin(k);
     ctx.save();
     ctx.translate(a * c, b * s); ctx.rotate(Math.atan2(b * c, -a * s));
     ctx.fillText(g.c, 0, 0);
@@ -92,17 +102,24 @@ function draw(t) {
   }
   ctx.restore();
 
-  const l = place(line, t);
+  const l = place(line, line.t);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(4 * S, 2.5);
   ctx.beginPath(); ctx.ellipse(l.x, l.y, line.a * S * l.k, line.b * S * l.k, l.r, 0, TAU); ctx.stroke();
 }
 
+line.t = words.t = 0;
 let time = 0, last = 0, seen = true, running = false;
 function frame(now) {
   if (still.matches || !seen) { last = 0; running = false; return; }
-  if (last) time += Math.min(now - last, 50) / 1000 * Math.min(1, .15 + time / 2); // 천천히 출발
+  if (last) {
+    const dt = Math.min(now - last, 50) / 1000;
+    time += dt;
+    const ease = Math.min(1, .1 + time / 2.5); // 천천히 출발
+    advance(line, dt * ease);
+    advance(words, dt * ease);
+  }
   last = now;
-  draw(time);
+  draw();
   requestAnimationFrame(frame);
 }
 
@@ -112,7 +129,7 @@ function play() {
   requestAnimationFrame(frame);
 }
 
-function refresh() { setup(); draw(time); }
+function refresh() { setup(); draw(); }
 new ResizeObserver(refresh).observe(canvas);
 document.fonts.load('600 20px Pretendard', TEXT).then(refresh);
 still.addEventListener('change', play);
