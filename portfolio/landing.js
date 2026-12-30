@@ -14,9 +14,9 @@ const words = {
   x: .573, y: .722, a: 558, b: 198, tilt: 8.5,
   roamX: .32, roamY: .32,
   lapX: 27, lapY: 38,
-  turn: 48,                                     // 양수는 시계방향, 음수는 반대 방향
+  sway: 14, lapSway: 24,                        // 가로 형태로 좌우로 기우는 최대 각도(도), 한 번 오가는 시간(초)
   min: 1, max: 1.8, lapSize: 23,
-  flow: 45,                                     // 글자가 선을 따라 흐르는 속도(px/초)
+  flow: 60,                                     // 글자가 선을 따라 흐르는 속도(px/초)
 };
 
 // 원근감: 가장 멀 때(작을 때)와 가장 가까울 때(클 때)의 속도 배율.
@@ -44,7 +44,9 @@ function place(o, t) {
     k: Math.exp(mid + half * Math.sin(Math.asin(-mid / half) + t / o.lapSize * TAU)),
     x: W * swing(o.x, o.roamX, o.lapX),
     y: H * swing(o.y, o.roamY, o.lapY),
-    r: o.tilt / 360 * TAU + o.spin / o.turn * TAU,
+    r: o.sway
+      ? o.sway / 360 * TAU * Math.sin(Math.asin(o.tilt / o.sway) + o.spin / o.lapSway * TAU)
+      : o.tilt / 360 * TAU + o.spin / o.turn * TAU,
   };
 }
 
