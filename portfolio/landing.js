@@ -118,6 +118,7 @@ function frame(now) {
     const ease = Math.min(1, .1 + time / 2.5); // 천천히 출발
     advance(line, dt * ease);
     advance(words, dt * ease);
+    bounce(dt);
   }
   last = now;
   draw();
@@ -139,29 +140,60 @@ new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) play(); }
 refresh();
 play();
 
-// ── 제목의 네 글자 단어 ── 여기에 네 글자 단어를 더하거나 빼면 됩니다.
-const WORDS = ['공감하는', '창의적인', '도전하는', '성장하는', '소통하는', '탐구하는'];
-const EVERY = 1800; // 단어가 바뀌는 간격(ms)
+// ── 제목 위를 튀는 공 ── 공이 글자에 닿을 때마다 다음 단어로 바뀝니다.
+const WORDS = ['공감하는', '창의적인', '도전하는', '성장하는', '소통하는', '탐구하는']; // 네 글자 단어만
+const HOP = 1.15;   // 한 번 튀는 시간(초) = 단어가 바뀌는 간격
+const HEIGHT = 2.5; // 튀는 높이(글자 크기의 배수)
+const WAIT = 1;     // 처음 공이 떨어지기 전 기다리는 시간(초)
 
-const slots = [...document.querySelectorAll('#swap i')];
-let word = 0;
+const title = document.getElementById('swap');
+const ball = document.getElementById('ball');
+const slots = [...title.querySelectorAll('i')];
+const STEPS = [0, 1, 2, 3, 2, 1]; // 공이 밟는 글자 순서
+let word = 0, step = 0, air = -WAIT, first = true, em, wide;
 
-function swap() {
-  if (still.matches || !seen || document.hidden) return;
+new ResizeObserver(() => {
+  em = parseFloat(getComputedStyle(title).fontSize);
+  wide = title.offsetWidth;
+}).observe(title);
+
+function bounce(dt) {
+  air += dt;
+  if (air < 0) return;
+  let u = air / HOP;
+  if (u >= 1) {
+    if (first) first = false; else step = (step + 1) % STEPS.length;
+    air %= HOP; u = air / HOP;
+    hit(STEPS[step]);
+  }
+  const from = STEPS[step], to = first ? from : STEPS[(step + 1) % STEPS.length];
+  const x = (from + (to - from) * u + .5) / 4 * wide;
+  // 처음에는 화면 위에서 떨어지고, 그다음부터는 포물선으로 튑니다.
+  const y = first ? -H * .45 * (1 - u * u) : -HEIGHT * em * 4 * u * (1 - u);
+  // 닿는 순간 납작해지고, 빠를 때 살짝 길어집니다.
+  const press = Math.max(0, 1 - Math.min(u, first ? 1 : 1 - u) / .07);
+  const fast = first ? u : Math.abs(1 - 2 * u);
+  const sy = 1 + .14 * fast * (1 - press) - .32 * press;
+  ball.style.opacity = 1;
+  ball.style.transform = `translate(${x}px, ${y}px) translateX(-50%) scale(${1 / sy}, ${sy})`;
+}
+
+function hit(at) {
   word = (word + 1) % WORDS.length;
-  let order = 0;
   slots.forEach((slot, i) => {
-    const old = slot.lastElementChild, c = WORDS[word][i];
-    if (old.textContent === c) return;
+    const old = slot.lastElementChild, c = WORDS[word][i], far = Math.abs(i - at);
+    const o = { duration: 420, delay: far * 45, fill: 'backwards' };
+    slot.className = 'moving';
+    if (old.textContent === c) { // 같은 글자는 눌렸다가 돌아오기만
+      old.animate([{ transform: 'none' }, { transform: `scaleY(${.55 + far * .12})`, offset: .25 }, { transform: 'scaleY(1.08)', offset: .6 }, { transform: 'none' }], o)
+        .finished.finally(() => { slot.className = ''; });
+      return;
+    }
     const next = document.createElement('b');
     next.textContent = next.dataset.c = c;
     slot.append(next);
-    slot.className = 'moving';
-    const done = () => { old.remove(); slot.className = ''; };
-    const o = { duration: 400, delay: order++ * 40, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' };
-    next.animate([{ opacity: 0, transform: 'translateY(.5em)' }, { opacity: 1, transform: 'none' }], o);
-    old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-.5em)' }], { ...o, fill: 'both' })
-      .finished.then(done, done);
+    old.animate([{ transform: 'none', opacity: 1 }, { transform: 'scaleY(.15)', opacity: 0 }], { ...o, duration: 110, fill: 'both', easing: 'ease-out' });
+    next.animate([{ transform: 'scaleY(.15)', opacity: 0 }, { transform: 'scaleY(.15)', opacity: 0, offset: .2 }, { transform: 'scaleY(1.14)', opacity: 1, offset: .6 }, { transform: 'scaleY(.97)', offset: .82 }, { transform: 'none', opacity: 1 }], o)
+      .finished.finally(() => { old.remove(); slot.className = ''; });
   });
 }
-setInterval(swap, EVERY);

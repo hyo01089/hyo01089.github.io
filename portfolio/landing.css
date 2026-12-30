@@ -15,8 +15,11 @@ h1{left:max(28px,17.8vw);top:31.8%;font-weight:700;font-size:clamp(38px,3.68vw,7
 h1{isolation:isolate}
 h1 span{display:block;font-size:.73em}
 h1 .me{font-size:1em}
-/* 바뀌는 네 글자: 글자마다 한 칸(i)씩 있고, 달라지는 글자만 굴러 올라갑니다 */
+/* 바뀌는 네 글자: 글자마다 한 칸(i)씩 있고, 공에 닿으면 눌렸다가 다음 글자로 튀어 오릅니다 */
 #swap,#swap b{font:inherit}
+#swap{position:relative;display:inline-block}
+#ball{position:absolute;left:0;bottom:calc(100% - .27em);width:.46em;height:.46em;border-radius:50%;background:#fff;opacity:0;transform-origin:50% 100%;will-change:transform}
+#swap b{transform-origin:50% 82%}
 #swap i{display:inline-grid;font-style:normal}
 #swap b{grid-area:1/1;-webkit-text-stroke:0}
 #swap b::before{content:attr(data-c);position:absolute;z-index:-1;-webkit-text-stroke:.3em var(--blue)}
@@ -71,4 +74,4 @@ a{color:inherit}
   .card{min-height:0;padding-bottom:36px}
   .bar{font-size:14px}
 }
-@media (prefers-reduced-motion:reduce){.card{transition:none}}
+@media (prefers-reduced-motion:reduce){#ball{display:none}.card{transition:none}}
