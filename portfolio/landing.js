@@ -7,20 +7,20 @@ const line = {
   x: .607, y: .522, a: 848, b: 295, tilt: 8.5,  // 시작 위치(화면 비율), 반지름, 기울기(도)
   roamX: .34, roamY: .30,                       // 돌아다니는 범위(화면 비율)
   lapX: 34, lapY: 25,                           // 좌우, 상하로 한 번 오가는 시간(초)
-  turn: 48,                                     // 한 바퀴 도는 시간(초)
+  turn: 60,                                     // 한 바퀴 도는 시간(초)
   min: .9, max: 1.45, lapSize: 19,             // 가장 작을 때, 가장 클 때(원본 = 1), 커졌다 작아지는 시간(초)
 };
 const words = {
   x: .573, y: .722, a: 558, b: 198, tilt: 8.5,
   roamX: .32, roamY: .32,
   lapX: 27, lapY: 38,
-  turn: 36,                                     // 양수는 시계방향, 음수는 반대 방향
+  turn: 48,                                     // 양수는 시계방향, 음수는 반대 방향
   min: 1, max: 1.8, lapSize: 23,
   flow: 45,                                     // 글자가 선을 따라 흐르는 속도(px/초)
 };
 
 // 원근감: 가장 멀 때(작을 때)와 가장 가까울 때(클 때)의 속도 배율.
-// 이동, 회전, 크기 변화가 모두 이 배율을 따릅니다. 둘 다 1이면 늘 같은 속도입니다.
+// 이동과 크기 변화만 이 배율을 따르고, 회전은 늘 일정합니다. 둘 다 1이면 늘 같은 속도입니다.
 const speed = { far: 3, near: .8 };
 
 const canvas = document.getElementById('rings');
@@ -38,13 +38,14 @@ function place(o, t) {
     k: Math.exp(mid + half * Math.sin(Math.asin(-mid / half) + t / o.lapSize * TAU)),
     x: W * swing(o.x, o.roamX, o.lapX),
     y: H * swing(o.y, o.roamY, o.lapY),
-    r: o.tilt / 360 * TAU + t / o.turn * TAU,
+    r: o.tilt / 360 * TAU + o.spin / o.turn * TAU,
   };
 }
 
 // 원마다 자기 시계(o.t)가 있고, 작을수록 시계가 빨리 갑니다.
 function advance(o, dt) {
   const near = Math.log(place(o, o.t).k / o.min) / Math.log(o.max / o.min); // 0 = 멀다, 1 = 가깝다
+  o.spin += dt; // 회전과 글자 흐름은 크기와 상관없이 늘 같은 속도
   o.t += dt * (speed.far + (speed.near - speed.far) * near);
 }
 
@@ -94,7 +95,7 @@ function draw() {
   ctx.fillStyle = '#000'; ctx.textAlign = 'center';
   ctx.font = `600 ${21 * S}px Pretendard, sans-serif`;
   for (const g of glyphs) {
-    const k = angleAt(g.d + words.t * words.flow * S), c = Math.cos(k), s = Math.sin(k);
+    const k = angleAt(g.d + words.spin * words.flow * S), c = Math.cos(k), s = Math.sin(k);
     ctx.save();
     ctx.translate(a * c, b * s); ctx.rotate(Math.atan2(b * c, -a * s));
     ctx.fillText(g.c, 0, 0);
@@ -107,7 +108,7 @@ function draw() {
   ctx.beginPath(); ctx.ellipse(l.x, l.y, line.a * S * l.k, line.b * S * l.k, l.r, 0, TAU); ctx.stroke();
 }
 
-line.t = words.t = 0;
+line.t = words.t = line.spin = words.spin = 0;
 let time = 0, last = 0, seen = true, running = false;
 function frame(now) {
   if (still.matches || !seen) { last = 0; running = false; return; }
