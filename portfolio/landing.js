@@ -1,150 +1,186 @@
-// 랜딩의 두 원. 반지름과 기울기는 원본 시안(1500 × 1042)에서 잰 값입니다.
+// 랜딩의 두 링. 글자가 새겨진 띠와 흰 고리가 체인처럼 서로 걸려 있습니다. (WebGL)
 const TEXT = 'HONG JINPYO UXUI DESIGN PORTFOLIO 2025';
-const REPEAT = 5;
 
-// ── 여기 숫자만 바꾸면 움직임이 달라집니다 ──
-const line = {
-  x: .607, y: .522, a: 848, b: 295, tilt: 8.5,  // 시작 위치(화면 비율), 반지름, 기울기(도)
-  roamX: .34, roamY: .30,                       // 돌아다니는 범위(화면 비율)
-  lapX: 34, lapY: 25,                           // 좌우, 상하로 한 번 오가는 시간(초)
-  turn: 60,                                     // 한 바퀴 도는 시간(초)
-  min: .9, max: 1.45, lapSize: 19,             // 가장 작을 때, 가장 클 때(원본 = 1), 커졌다 작아지는 시간(초)
+// ── 여기 숫자만 바꾸면 모양과 움직임이 달라집니다 ──
+const band = {              // 글자 띠
+  x: .455, y: .385,         // 중심(화면 비율)
+  size: 620,                // 반지름(1500px 화면 기준)
+  repeat: 5,                // 문구가 반복되는 횟수. 줄이면 글자와 띠가 커집니다
+  lap: 60,                  // 글자가 시계방향으로 한 바퀴 도는 시간(초)
 };
-// 글자 원은 제자리에서 글자만 시계방향으로 돕니다.
-const words = {
-  x: .5, y: .5, yTall: .72,                     // 위치(화면 비율). 세로로 긴 화면에서는 제목을 피해 yTall
-  a: 558, b: 198, tilt: 8.5,
-  size: 1.3,                                    // 크기(원본 = 1)
-  flow: 60,                                     // 글자가 도는 속도(px/초), 음수는 반대 방향
-};
-
-// 원근감: 가장 멀 때(작을 때)와 가장 가까울 때(클 때)의 속도 배율.
-// 이동과 크기 변화만 이 배율을 따르고, 회전은 늘 일정합니다. 둘 다 1이면 늘 같은 속도입니다.
-const speed = { far: 3, near: .8 };
-
-// 흰 원은 궤도: 화면 아래쪽이 가깝고 위쪽이 멉니다. [먼 쪽, 가까운 쪽]
-const orbit = {
-  width: [1.2, 8],     // 선 굵기(px)
-  fade: [.35, 1],      // 진하기
+const tall = { x: .43, y: .7, repeat: 3 }; // 휴대폰처럼 세로로 긴 화면일 때
+const view = { lift: 27, roll: 8.5, far: 2.4 }; // 내려다보는 각도, 기울기(도), 카메라 거리(작을수록 원근이 강함)
+const link = {              // 흰 고리 (크기는 띠 반지름에 대한 비율)
+  // 아래 범위(at ± slide = -55~0, tip ± sway = 0~55) 안에서는 앞쪽 글자는 늘 흰 고리 위에, 뒤쪽 글자는 늘 아래에 있습니다.
+  size: .56, thick: .021,
+  at: -28, slide: 27, lapSlide: 26, // 띠의 어느 쪽에 걸리는지(도, 0 = 오른쪽, -90 = 앞), 미끄러지는 범위(도)와 시간(초)
+  tip: 27, sway: 26, lapSway: 17,   // 기운 각도(도), 흔들리는 범위(도)와 시간(초)
 };
 
 const canvas = document.getElementById('rings');
-const ctx = canvas.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const TAU = Math.PI * 2;
-let W, H, S, path, glyphs;
+const TAU = Math.PI * 2, RAD = Math.PI / 180;
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
+let W, H, time = 0, scene;
 
-function place(o, t) {
-  const swing = (home, range, lap) =>
-    .5 + range * Math.sin(Math.asin((home - .5) / range) + t / lap * TAU);
-  // 크기는 비율로 오가야 커질 때와 작아질 때의 속도가 같게 느껴집니다. t = 0에서 정확히 1배.
-  const mid = Math.log(o.min * o.max) / 2, half = Math.log(o.max / o.min) / 2;
-  return {
-    k: Math.exp(mid + half * Math.sin(Math.asin(-mid / half) + t / o.lapSize * TAU)),
-    x: W * swing(o.x, o.roamX, o.lapX),
-    y: H * swing(o.y, o.roamY, o.lapY),
-    r: o.tilt / 360 * TAU + o.spin / o.turn * TAU,
-  };
+const VERT = `#version 300 es
+in vec3 pos, normal; in vec2 uv;
+uniform mat3 turn; uniform vec3 shift; uniform vec2 centre, half_; uniform float R, far;
+out vec3 n; out vec2 t;
+void main() {
+  vec3 p = (turn * pos + shift) * R;           // z는 보는 사람 쪽
+  float w = 1. - p.z / (far * R);
+  gl_Position = vec4(centre * w + p.xy / half_, -p.z / (far * R) * w, w);
+  n = turn * normal; t = uv;
+}`;
+const FRAG = `#version 300 es
+precision highp float;
+in vec3 n; in vec2 t;
+uniform sampler2D ink; uniform float kind, flow; uniform float rep;
+out vec4 c;
+void main() {
+  vec3 N = normalize(n);
+  float lit = clamp(dot(N, normalize(vec3(-.45, .75, .6))) * .5 + .5, 0., 1.);
+  vec3 col;
+  if (kind < .5) {                              // 흰 고리
+    col = mix(vec3(.50, .51, .97), vec3(1.), smoothstep(.12, .62, lit));
+  } else if (kind < 1.5) {                      // 띠의 바깥면
+    col = mix(vec3(.27, .28, .90), vec3(.55, .56, 1.), smoothstep(.25, .95, lit));
+  } else if (kind < 2.5) {                      // 띠의 안쪽면
+    col = mix(vec3(.25, .26, .84), vec3(.38, .39, .99), smoothstep(.2, .9, lit));
+  } else col = vec3(.74, .75, 1.);              // 띠의 테두리
+  if (kind > .5 && kind < 2.5) {
+    vec2 q = vec2((kind < 1.5 ? 1. : -1.) * (t.x + flow) * rep, t.y);
+    col = mix(col, vec3(0.), texture(ink, q).a);
+  }
+  c = vec4(col, 1.);
+}`;
+
+function build() {
+  const program = gl.createProgram();
+  [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]].forEach(([type, src]) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(program, s);
+  });
+  ['pos', 'normal', 'uv'].forEach((name, i) => gl.bindAttribLocation(program, i, name));
+  gl.linkProgram(program); gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  const at = {};
+  for (const name of ['turn', 'shift', 'centre', 'half_', 'R', 'far', 'kind', 'flow', 'rep']) at[name] = gl.getUniformLocation(program, name);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  return { at };
 }
 
-// 흰 원의 시계(o.t)는 작을수록 빨리 갑니다.
-function advance(o, dt) {
-  const near = Math.log(place(o, o.t).k / o.min) / Math.log(o.max / o.min); // 0 = 멀다, 1 = 가깝다
-  o.spin += dt; // 회전은 크기와 상관없이 늘 같은 속도
-  o.t += dt * (speed.far + (speed.near - speed.far) * near);
+// 가로 a칸 × 세로 b칸의 면을 만듭니다. f(가로 0~1, 세로 0~1) → [x,y,z, 법선 x,y,z, u,v]
+function mesh(a, b, f) {
+  const data = [], index = [];
+  for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) data.push(...f(i / a, j / b));
+  for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) {
+    const k = i * (b + 1) + j;
+    index.push(k, k + 1, k + b + 1, k + 1, k + b + 2, k + b + 1);
+  }
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  [3, 3, 2].forEach((n, i) => {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, [0, 12, 24][i]);
+  });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), gl.STATIC_DRAW);
+  return { vao, count: index.length };
 }
 
 function setup() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   W = canvas.clientWidth; H = canvas.clientHeight;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  S = Math.max(W / 1500, .6);
+  if (!gl) return;
+  scene ??= build();
+  gl.viewport(0, 0, canvas.width, canvas.height);
 
-  // 타원 둘레를 같은 간격으로 걷기 위한 표
-  path = [{ d: 0, t: 0 }];
-  const start = -119 / 360 * TAU, a = words.a * S, b = words.b * S;
-  let px = a * Math.cos(start), py = b * Math.sin(start), d = 0;
-  for (let i = 1; i <= 1440; i++) {
-    const t = i / 1440 * TAU, x = a * Math.cos(start + t), y = b * Math.sin(start + t);
-    d += Math.hypot(x - px, y - py); px = x; py = y;
-    path.push({ d, t });
-  }
-  path.forEach(p => { p.t += start; });
+  const upright = W / H < 1.25, spot = upright ? { ...band, ...tall } : band;
+  scene.spot = spot;
+  scene.R = upright ? W * .47 : band.size * Math.min(W / 1500, H / 860);
 
-  ctx.font = `600 ${21 * S}px Pretendard, sans-serif`;
-  const unit = d / REPEAT;
-  glyphs = [];
-  for (let n = 0; n < REPEAT; n++)
-    [...TEXT].forEach((c, i) => {
-      const end = ctx.measureText(TEXT.slice(0, i + 1)).width;
-      if (c !== ' ') glyphs.push({ c, d: n * unit + end - ctx.measureText(c).width / 2 });
-    });
+  // 문구 한 번을 텍스처 한 장에. 띠의 높이는 글자 크기에 맞춥니다.
+  const ink = document.createElement('canvas'), c = ink.getContext('2d');
+  ink.width = 4096;
+  const font = f => `600 ${f}px Pretendard, sans-serif`;
+  c.font = font(100);
+  const size = ink.width * .92 / c.measureText(TEXT).width * 100;
+  ink.height = Math.round(size * 1.75);
+  c.font = font(size); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.fillText(TEXT, ink.width / 2, ink.height / 2 + size * .36);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+
+  if (scene.repeat === spot.repeat && scene.tile === ink.height) return;
+  scene.repeat = spot.repeat; scene.tile = ink.height;
+  const h = TAU / spot.repeat * ink.height / ink.width / 2, inner = 1 - .022;
+  const wall = (r, side) => mesh(240, 1, (i, j) => {
+    const a = i * TAU, x = Math.cos(a), y = Math.sin(a);
+    return [x * r, y * r, h - j * 2 * h, x * side, y * side, 0, i, j];
+  });
+  const rim = (z, up) => mesh(240, 1, (i, j) => {
+    const a = i * TAU, r = j ? 1 : inner;
+    return [Math.cos(a) * r, Math.sin(a) * r, z, 0, 0, up, 0, 0];
+  });
+  scene.band = [[1, wall(1, 1)], [2, wall(inner, -1)], [3, rim(h, 1)], [3, rim(-h, -1)]];
+  scene.link = [[0, mesh(240, 24, (i, j) => {
+    const a = i * TAU, b = j * TAU, x = Math.cos(a), y = Math.sin(a), k = Math.cos(b), r = link.size + link.thick * k;
+    return [x * r, y * r, Math.sin(b) * link.thick, x * k, y * k, Math.sin(b), 0, 0];
+  })]];
 }
 
-function angleAt(d) {
-  const total = path[path.length - 1].d;
-  d = (d % total + total) % total;
-  let lo = 0, hi = path.length - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; path[m].d <= d ? lo = m : hi = m; }
-  const p = path[lo], q = path[hi];
-  return p.t + (q.t - p.t) * (d - p.d) / (q.d - p.d);
+// 띠를 기준으로 한 방향(가로, 뒤쪽, 위)을 화면 방향으로
+function world([x, y, z]) {
+  const s = Math.sin(view.lift * RAD), c = Math.cos(view.lift * RAD), S = Math.sin(-view.roll * RAD), C = Math.cos(view.roll * RAD);
+  const up = y * s + z * c;
+  return [x * C - up * S, x * S + up * C, z * s - y * c];
 }
 
 function draw() {
-  ctx.clearRect(0, 0, W, H);
-
-  const a = words.a * S, b = words.b * S;
-  ctx.save();
-  ctx.translate(W * words.x, H * (W / H < 1.25 ? words.yTall : words.y)); ctx.rotate(words.tilt / 360 * TAU); ctx.scale(words.size, words.size);
-  ctx.fillStyle = '#000'; ctx.textAlign = 'center';
-  ctx.font = `600 ${21 * S}px Pretendard, sans-serif`;
-  for (const g of glyphs) {
-    const k = angleAt(g.d + words.spin * words.flow * S), c = Math.cos(k), s = Math.sin(k);
-    ctx.save();
-    ctx.translate(a * c, b * s); ctx.rotate(Math.atan2(b * c, -a * s));
-    ctx.fillText(g.c, 0, 0);
-    ctx.restore();
-  }
-  ctx.restore();
-
-  const l = place(line, line.t);
-  const size = Math.max(S, .72) * Math.sqrt(l.k), rim = [[], []];
-  for (let i = 0; i <= 360; i++) {
-    const p = onOrbit(l, i / 360 * TAU), half = mix(orbit.width, p.near) * size / 2;
-    rim[0].push([p.x + p.nx * half, p.y + p.ny * half]);
-    rim[1].push([p.x - p.nx * half, p.y - p.ny * half]);
-  }
-  const { tall } = onOrbit(l, 0), shade = ctx.createLinearGradient(0, l.y - tall, 0, l.y + tall);
-  orbit.fade.forEach((f, i) => shade.addColorStop(i, `rgba(255,255,255,${f})`));
-  ctx.fillStyle = shade;
-  ctx.beginPath();
-  rim.forEach(side => { side.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); });
-  ctx.fill('evenodd');
-}
-
-const mix = ([far, near], t) => far + (near - far) * t;
-
-// 흰 원 위 한 점의 위치, 바깥 방향, 가까운 정도(0 멀다 ~ 1 가깝다)
-function onOrbit(l, angle) {
-  const a = line.a * S * l.k, b = line.b * S * l.k, c = Math.cos(angle), s = Math.sin(angle), C = Math.cos(l.r), N = Math.sin(l.r);
-  const len = Math.hypot(b * c, a * s), y = a * c * N + b * s * C, tall = Math.hypot(a * N, b * C);
-  return {
-    x: l.x + a * c * C - b * s * N, y: l.y + y, tall, near: (y / tall + 1) / 2,
-    nx: (b * c * C - a * s * N) / len, ny: (b * c * N + a * s * C) / len,
+  if (!gl || !scene) return;
+  const { at, spot, R } = scene;
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniform2f(at.centre, spot.x * 2 - 1, 1 - spot.y * 2);
+  gl.uniform2f(at.half_, W / 2, H / 2);
+  gl.uniform1f(at.R, R); gl.uniform1f(at.far, view.far);
+  gl.uniform1f(at.rep, spot.repeat);
+  gl.uniform1f(at.flow, time / band.lap % 1);
+  const put = (parts, turn, shift) => {
+    gl.uniformMatrix3fv(at.turn, false, turn.flat()); gl.uniform3fv(at.shift, shift);
+    for (const [kind, m] of parts) {
+      gl.uniform1f(at.kind, kind); gl.bindVertexArray(m.vao);
+      gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+    }
   };
+  put(scene.band, [world([1, 0, 0]), world([0, 1, 0]), world([0, 0, 1])], [0, 0, 0]);
+
+  // 흰 고리의 중심은 늘 띠 위에 있고, 띠를 감싸는 방향으로 서 있어서 빠지지 않습니다.
+  const a = (link.at + link.slide * Math.sin(time / link.lapSlide * TAU)) * RAD;
+  const b = (link.tip + link.sway * Math.sin(time / link.lapSway * TAU)) * RAD;
+  const outward = [Math.cos(a), Math.sin(a), 0], along = [-Math.sin(a), Math.cos(a), 0];
+  const rise = [along[0] * Math.sin(b), along[1] * Math.sin(b), Math.cos(b)];
+  const face = [along[0] * -Math.cos(b), along[1] * -Math.cos(b), Math.sin(b)];
+  put(scene.link, [world(outward), world(rise), world(face)], world(outward));
 }
 
-line.t = line.spin = words.spin = 0;
-let time = 0, last = 0, seen = true, running = false;
+let last = 0, seen = true, running = false, begun = 0;
 function frame(now) {
   if (still.matches || !seen) { last = 0; running = false; return; }
   if (last) {
     const dt = Math.min(now - last, 50) / 1000;
-    time += dt;
-    const ease = Math.min(1, .1 + time / 2.5); // 천천히 출발
-    advance(line, dt * ease);
-    words.spin += dt * ease;
+    begun += dt;
+    time += dt * Math.min(1, .1 + begun / 2.5); // 천천히 출발
     bounce(dt);
   }
   last = now;
@@ -160,6 +196,9 @@ function play() {
 
 function refresh() { setup(); draw(); }
 new ResizeObserver(refresh).observe(canvas);
+// 휴대폰 등에서 그래픽 연결이 끊겼다 돌아오면 다시 만듭니다.
+canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => { scene = null; refresh(); });
 document.fonts.load('600 20px Pretendard', TEXT).then(refresh);
 still.addEventListener('change', play);
 // 랜딩이 화면 밖으로 나가면 쉬었다가, 돌아오면 이어서 움직입니다.
