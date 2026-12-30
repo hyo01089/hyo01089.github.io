@@ -80,4 +80,11 @@ a{color:inherit}
   .card{min-height:0;padding-bottom:36px}
   .bar{font-size:14px}
 }
+/* 상세 페이지: 배경 이미지 위에 투명 조각(i)들을 제자리에 올려 원본 보드를 만듭니다. 움직임은 project.js */
+.board{position:relative;overflow:hidden}
+.board i{position:absolute;background-image:var(--s);background-repeat:no-repeat;pointer-events:none}
+.fx .board i{opacity:0}
+.fx .board:not(.near) i{background-image:none}
+@property --turn{syntax:"<angle>";inherits:false;initial-value:360deg}
+.board [data-fx=pie]{mask-image:conic-gradient(#000 var(--turn),transparent 0)}
 @media (prefers-reduced-motion:reduce){#ball{display:none}.card{transition:none}}
