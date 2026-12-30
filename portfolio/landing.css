@@ -1,0 +1,15 @@
+@font-face{font-family:Pretendard;font-weight:600;font-display:swap;src:url(font/Pretendard-SemiBold.subset.woff2) format("woff2")}
+@font-face{font-family:Pretendard;font-weight:700;font-display:swap;src:url(font/Pretendard-Bold.subset.woff2) format("woff2")}
+:root{--blue:#4749f4}
+*{box-sizing:border-box;margin:0}
+body{background:var(--blue);color:#fff;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.landing{position:relative;height:100vh;height:100svh;min-height:420px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag,h1{position:absolute;
+  /* 원이 글자 뒤를 지날 때 배경색 테두리가 선을 끊어 글자가 묻히지 않게 합니다 */
+  -webkit-text-stroke:.3em var(--blue);paint-order:stroke fill;stroke-linejoin:round}
+.tag{top:clamp(18px,1.75vw,36px);font-weight:600;font-size:clamp(13px,1.12vw,22px);line-height:1.2;letter-spacing:-.01em}
+.left{left:clamp(20px,2.93vw,60px)}
+.right{right:clamp(20px,2.93vw,60px)}
+h1{left:max(28px,17.8vw);top:31.8%;font-weight:700;font-size:clamp(38px,3.68vw,78px);line-height:1.34;letter-spacing:-.02em;white-space:nowrap}
+h1 span{display:block;font-size:.73em}
