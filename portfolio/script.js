@@ -17,7 +17,11 @@ lines.forEach((li, i) => {
   const b = li.firstElementChild;
   b.addEventListener('click', () => {
     pick(i);
-    if (narrow.matches) li.scrollIntoView({ block: 'center' });
+    // 아래 관찰선(화면 높이의 73%)에 고른 문장을 맞춥니다.
+    if (narrow.matches) {
+      const r = li.getBoundingClientRect();
+      scrollBy(0, r.top + r.height / 2 - innerHeight * 0.73);
+    }
   });
   b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !narrow.matches) pick(i); });
 });
