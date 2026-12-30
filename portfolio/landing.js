@@ -97,18 +97,26 @@ function draw(t) {
   ctx.beginPath(); ctx.ellipse(l.x, l.y, line.a * S * l.k, line.b * S * l.k, l.r, 0, TAU); ctx.stroke();
 }
 
-let time = 0, last = 0;
+let time = 0, last = 0, seen = true, running = false;
 function frame(now) {
-  if (still.matches) { last = 0; return; }
+  if (still.matches || !seen) { last = 0; running = false; return; }
   if (last) time += Math.min(now - last, 50) / 1000 * Math.min(1, .15 + time / 2); // 천천히 출발
   last = now;
   draw(time);
   requestAnimationFrame(frame);
 }
 
+function play() {
+  if (running) return;
+  running = true;
+  requestAnimationFrame(frame);
+}
+
 function refresh() { setup(); draw(time); }
 new ResizeObserver(refresh).observe(canvas);
 document.fonts.load('600 20px Pretendard', TEXT).then(refresh);
-still.addEventListener('change', () => requestAnimationFrame(frame));
+still.addEventListener('change', play);
+// 랜딩이 화면 밖으로 나가면 쉬었다가, 돌아오면 이어서 움직입니다.
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) play(); }).observe(canvas);
 refresh();
-requestAnimationFrame(frame);
+play();
