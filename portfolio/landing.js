@@ -206,12 +206,12 @@ function makeSwap(el) {
 // ── 레쥬메: MISSION 붓칠 ──
 const PAINT = 2000;  // 붓칠 전체 시간(ms)
 
-// 원본 붓칠 모양에서 되짚은 획. [끝점 x, y, 휘는 정도]
-const STROKES = [[120, 789], [270, 679, 10], [167, 832, 8], [353, 686, 12], [225, 856, 8], [450, 673, 16], [290, 891, 10], [522, 712, 14], [537, 720, 0], [406, 881, 8], [553, 788, 10]];
+// 지그재그 여섯 획. [끝점 x, y, 휘는 정도]. 붓 굵기는 index.html의 stroke-width.
+const STROKES = [[134, 786], [282, 685, 12], [196, 846, 10], [432, 684, 16], [300, 880, 10], [540, 738, 16], [428, 872, 10]];
 
 document.querySelectorAll('.intro').forEach(me => {
   const svg = me.querySelector('.mission'), path = svg.querySelector('path');
-  let painting = [];
+  let painting;
 
   let d = `M${STROKES[0]}`;
   const ends = STROKES.slice(1).map(([x, y, bend], i) => {
@@ -234,17 +234,13 @@ document.querySelectorAll('.intro').forEach(me => {
     })];
     path.style.strokeDasharray = `${total} ${total}`;
     svg.classList.remove('wait');
-    painting = [
-      path.animate(keys, { duration: PAINT, fill: 'both' }),
-      // 다 칠한 뒤 물감이 번지듯 원본 가장자리까지 채웁니다.
-      path.animate([{ strokeWidth: '79px' }, { strokeWidth: '140px' }], { delay: PAINT - 100, duration: 400, easing: 'ease-out', fill: 'both' }),
-    ];
+    painting = path.animate(keys, { duration: PAINT, fill: 'both' });
   }
 
   if (!still.matches) svg.classList.add('wait');
   new IntersectionObserver(([e]) => {
     if (still.matches) { svg.classList.remove('wait'); return; }
     if (e.intersectionRatio > .6 && svg.classList.contains('wait')) paint();
-    if (!e.isIntersecting) { painting.forEach(a => a.cancel()); svg.classList.add('wait'); } // 다시 오면 다시 칠합니다
+    if (!e.isIntersecting) { painting?.cancel(); svg.classList.add('wait'); } // 다시 오면 다시 칠합니다
   }, { threshold: [0, .65] }).observe(svg);
 });
