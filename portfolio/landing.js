@@ -203,17 +203,15 @@ function makeSwap(el) {
   };
 }
 
-// ── 레쥬메: 단어 바꾸기와 MISSION 붓칠 ──
-const EVERY = 1800;  // 레쥬메 문구가 바뀌는 간격(ms)
-const PAINT = 3600;  // 붓칠 전체 시간(ms)
+// ── 레쥬메: MISSION 붓칠 ──
+const PAINT = 2000;  // 붓칠 전체 시간(ms)
 
 // 원본 붓칠 모양에서 되짚은 획. [끝점 x, y, 휘는 정도]
 const STROKES = [[120, 789], [270, 679, 10], [167, 832, 8], [353, 686, 12], [225, 856, 8], [450, 673, 16], [290, 891, 10], [522, 712, 14], [537, 720, 0], [406, 881, 8], [553, 788, 10]];
 
 document.querySelectorAll('.intro').forEach(me => {
-  const change = makeSwap(me.querySelector('.swap'));
   const svg = me.querySelector('.mission'), path = svg.querySelector('path');
-  let on = false, painting = [];
+  let painting = [];
 
   let d = `M${STROKES[0]}`;
   const ends = STROKES.slice(1).map(([x, y, bend], i) => {
@@ -239,7 +237,7 @@ document.querySelectorAll('.intro').forEach(me => {
     painting = [
       path.animate(keys, { duration: PAINT, fill: 'both' }),
       // 다 칠한 뒤 물감이 번지듯 원본 가장자리까지 채웁니다.
-      path.animate([{ strokeWidth: '79px' }, { strokeWidth: '140px' }], { delay: PAINT - 100, duration: 600, easing: 'ease-out', fill: 'both' }),
+      path.animate([{ strokeWidth: '79px' }, { strokeWidth: '140px' }], { delay: PAINT - 100, duration: 400, easing: 'ease-out', fill: 'both' }),
     ];
   }
 
@@ -249,6 +247,4 @@ document.querySelectorAll('.intro').forEach(me => {
     if (e.intersectionRatio > .6 && svg.classList.contains('wait')) paint();
     if (!e.isIntersecting) { painting.forEach(a => a.cancel()); svg.classList.add('wait'); } // 다시 오면 다시 칠합니다
   }, { threshold: [0, .65] }).observe(svg);
-  new IntersectionObserver(([e]) => { on = e.isIntersecting; }).observe(me);
-  setInterval(() => { if (on && !still.matches && !document.hidden) change(0); }, EVERY);
 });
