@@ -12,7 +12,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .left{left:clamp(20px,2.93vw,60px)}
 .right{right:clamp(20px,2.93vw,60px)}
 h1{left:max(28px,17.8vw);top:31.8%;font-weight:700;font-size:clamp(38px,3.68vw,78px);line-height:1.34;letter-spacing:-.02em;white-space:nowrap}
+h1{isolation:isolate}
 h1 span{display:block;font-size:.73em}
+h1 .me{font-size:1em}
+/* 바뀌는 네 글자: 글자마다 한 칸(i)씩 있고, 달라지는 글자만 굴러 올라갑니다 */
+#swap,#swap b{font:inherit}
+#swap i{display:inline-grid;font-style:normal}
+#swap b{grid-area:1/1;-webkit-text-stroke:0}
+#swap b::before{content:attr(data-c);position:absolute;z-index:-1;-webkit-text-stroke:.3em var(--blue)}
+#swap .moving b::before{content:none} /* 움직이는 동안 옆 글자를 가리지 않게 */
 
 /* 공통 */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

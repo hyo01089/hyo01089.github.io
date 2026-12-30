@@ -137,3 +137,30 @@ still.addEventListener('change', play);
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) play(); }).observe(canvas);
 refresh();
 play();
+
+// ── 제목의 네 글자 단어 ── 여기에 네 글자 단어를 더하거나 빼면 됩니다.
+const WORDS = ['공감하는', '창의적인', '도전하는', '성장하는', '소통하는', '탐구하는'];
+const HOLD = 2200; // 한 단어가 머무는 시간(ms)
+
+const slots = [...document.querySelectorAll('#swap i')];
+let word = 0;
+
+function swap() {
+  if (still.matches || !seen || document.hidden) return;
+  word = (word + 1) % WORDS.length;
+  let order = 0;
+  slots.forEach((slot, i) => {
+    const old = slot.lastElementChild, c = WORDS[word][i];
+    if (old.textContent === c) return;
+    const next = document.createElement('b');
+    next.textContent = next.dataset.c = c;
+    slot.append(next);
+    slot.className = 'moving';
+    const done = () => { old.remove(); slot.className = ''; };
+    const o = { duration: 520, delay: order++ * 55, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' };
+    next.animate([{ opacity: 0, transform: 'translateY(.5em)' }, { opacity: 1, transform: 'none' }], o);
+    old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-.5em)' }], { ...o, fill: 'both' })
+      .finished.then(done, done);
+  });
+}
+setInterval(swap, HOLD + 700);
