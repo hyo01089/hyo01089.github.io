@@ -27,15 +27,7 @@ const speed = { far: 3, near: .8 };
 const orbit = {
   width: [1.2, 8],     // 선 굵기(px)
   fade: [.35, 1],      // 진하기
-  zoom: [.45, 1.35],   // 공 크기 배율
-  pace: [.55, 1.5],    // 공 속도 배율
 };
-// 궤도를 도는 공. size 반지름(px), lap 한 바퀴 도는 시간(초), at 시작 위치(0~1)
-const moons = [
-  { size: 15, lap: 16, at: .12 },
-  { size: 9, lap: 23, at: .47 },
-  { size: 6, lap: 12, at: .78 },
-];
 
 const canvas = document.getElementById('rings');
 const ctx = canvas.getContext('2d');
@@ -130,13 +122,6 @@ function draw() {
   ctx.beginPath();
   rim.forEach(side => { side.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); });
   ctx.fill('evenodd');
-
-  // 공 둘레에 배경색 틈을 둬서 선에서 떠 보이게 합니다. 먼 공부터 그립니다.
-  moons.map(m => ({ ...onOrbit(l, m.angle), size: m.size })).sort((a, b) => a.near - b.near).forEach(p => {
-    const radius = p.size * mix(orbit.zoom, p.near) * size;
-    ctx.beginPath(); ctx.arc(p.x, p.y, radius + 4 * size, 0, TAU); ctx.fillStyle = '#4749f4'; ctx.fill();
-    ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
-  });
 }
 
 const mix = ([far, near], t) => far + (near - far) * t;
@@ -152,7 +137,6 @@ function onOrbit(l, angle) {
 }
 
 line.t = words.t = line.spin = words.spin = 0;
-moons.forEach(m => { m.angle = m.at * TAU; });
 let time = 0, last = 0, seen = true, running = false;
 function frame(now) {
   if (still.matches || !seen) { last = 0; running = false; return; }
@@ -162,8 +146,6 @@ function frame(now) {
     const ease = Math.min(1, .1 + time / 2.5); // 천천히 출발
     advance(line, dt * ease);
     advance(words, dt * ease);
-    const l = place(line, line.t);
-    for (const m of moons) m.angle += dt * ease / m.lap * TAU * mix(orbit.pace, onOrbit(l, m.angle).near);
     bounce(dt);
   }
   last = now;
