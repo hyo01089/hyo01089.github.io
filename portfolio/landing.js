@@ -206,8 +206,8 @@ function makeSwap(el) {
 // ── 레쥬메: MISSION 붓칠 ──
 const PAINT = 1500;  // 붓칠 전체 시간(ms)
 
-// 지그재그 여섯 획. [끝점 x, y, 휘는 정도]. 붓 굵기는 index.html의 stroke-width.
-const STROKES = [[134, 786], [282, 685, 12], [196, 846, 10], [432, 684, 16], [300, 880, 10], [540, 738, 16], [428, 872, 10]];
+// 지그재그 일곱 획. [끝점 x, y, 휘는 정도]. 붓 굵기는 index.html의 stroke-width.
+const STROKES = [[131, 788], [266, 685, 12], [180, 844, 9], [376, 688, 14], [274, 882, 9], [482, 684, 15], [384, 880, 9], [544, 762, 12]];
 
 document.querySelectorAll('.intro').forEach(me => {
   const svg = me.querySelector('.mission'), path = svg.querySelector('path');
