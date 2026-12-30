@@ -1,4 +1,4 @@
-// 랜딩의 두 원. 수치는 원본 시안(1500 × 1042)에서 잰 값이고, 그 배치에서 출발해 떠다닙니다.
+// 랜딩의 두 원. 반지름과 기울기는 원본 시안(1500 × 1042)에서 잰 값입니다.
 const TEXT = 'HONG JINPYO UXUI DESIGN PORTFOLIO 2025';
 const REPEAT = 5;
 
@@ -10,13 +10,12 @@ const line = {
   turn: 60,                                     // 한 바퀴 도는 시간(초)
   min: .9, max: 1.45, lapSize: 19,             // 가장 작을 때, 가장 클 때(원본 = 1), 커졌다 작아지는 시간(초)
 };
+// 글자 원은 제자리에서 글자만 시계방향으로 돕니다.
 const words = {
-  x: .573, y: .722, a: 558, b: 198, tilt: 8.5,
-  roamX: .32, roamY: .32,
-  lapX: 27, lapY: 38,
-  sway: 14, lapSway: 24,                        // 가로 형태로 좌우로 기우는 최대 각도(도), 한 번 오가는 시간(초)
-  min: 1, max: 1.8, lapSize: 23,
-  flow: 60,                                     // 글자가 선을 따라 흐르는 속도(px/초)
+  x: .5, y: .5, yTall: .72,                     // 위치(화면 비율). 세로로 긴 화면에서는 제목을 피해 yTall
+  a: 558, b: 198, tilt: 8.5,
+  size: 1.3,                                    // 크기(원본 = 1)
+  flow: 60,                                     // 글자가 도는 속도(px/초), 음수는 반대 방향
 };
 
 // 원근감: 가장 멀 때(작을 때)와 가장 가까울 때(클 때)의 속도 배율.
@@ -44,16 +43,14 @@ function place(o, t) {
     k: Math.exp(mid + half * Math.sin(Math.asin(-mid / half) + t / o.lapSize * TAU)),
     x: W * swing(o.x, o.roamX, o.lapX),
     y: H * swing(o.y, o.roamY, o.lapY),
-    r: o.sway
-      ? o.sway / 360 * TAU * Math.sin(Math.asin(o.tilt / o.sway) + o.spin / o.lapSway * TAU)
-      : o.tilt / 360 * TAU + o.spin / o.turn * TAU,
+    r: o.tilt / 360 * TAU + o.spin / o.turn * TAU,
   };
 }
 
-// 원마다 자기 시계(o.t)가 있고, 작을수록 시계가 빨리 갑니다.
+// 흰 원의 시계(o.t)는 작을수록 빨리 갑니다.
 function advance(o, dt) {
   const near = Math.log(place(o, o.t).k / o.min) / Math.log(o.max / o.min); // 0 = 멀다, 1 = 가깝다
-  o.spin += dt; // 회전과 글자 흐름은 크기와 상관없이 늘 같은 속도
+  o.spin += dt; // 회전은 크기와 상관없이 늘 같은 속도
   o.t += dt * (speed.far + (speed.near - speed.far) * near);
 }
 
@@ -97,9 +94,9 @@ function angleAt(d) {
 function draw() {
   ctx.clearRect(0, 0, W, H);
 
-  const w = place(words, words.t), a = words.a * S, b = words.b * S;
+  const a = words.a * S, b = words.b * S;
   ctx.save();
-  ctx.translate(w.x, w.y); ctx.rotate(w.r); ctx.scale(w.k, w.k);
+  ctx.translate(W * words.x, H * (W / H < 1.25 ? words.yTall : words.y)); ctx.rotate(words.tilt / 360 * TAU); ctx.scale(words.size, words.size);
   ctx.fillStyle = '#000'; ctx.textAlign = 'center';
   ctx.font = `600 ${21 * S}px Pretendard, sans-serif`;
   for (const g of glyphs) {
@@ -138,7 +135,7 @@ function onOrbit(l, angle) {
   };
 }
 
-line.t = words.t = line.spin = words.spin = 0;
+line.t = line.spin = words.spin = 0;
 let time = 0, last = 0, seen = true, running = false;
 function frame(now) {
   if (still.matches || !seen) { last = 0; running = false; return; }
@@ -147,7 +144,7 @@ function frame(now) {
     time += dt;
     const ease = Math.min(1, .1 + time / 2.5); // 천천히 출발
     advance(line, dt * ease);
-    advance(words, dt * ease);
+    words.spin += dt * ease;
     bounce(dt);
   }
   last = now;
