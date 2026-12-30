@@ -23,6 +23,20 @@ const words = {
 // 이동과 크기 변화만 이 배율을 따르고, 회전은 늘 일정합니다. 둘 다 1이면 늘 같은 속도입니다.
 const speed = { far: 3, near: .8 };
 
+// 흰 원은 궤도: 화면 아래쪽이 가깝고 위쪽이 멉니다. [먼 쪽, 가까운 쪽]
+const orbit = {
+  width: [1.2, 8],     // 선 굵기(px)
+  fade: [.35, 1],      // 진하기
+  zoom: [.45, 1.35],   // 공 크기 배율
+  pace: [.55, 1.5],    // 공 속도 배율
+};
+// 궤도를 도는 공. size 반지름(px), lap 한 바퀴 도는 시간(초), at 시작 위치(0~1)
+const moons = [
+  { size: 15, lap: 16, at: .12 },
+  { size: 9, lap: 23, at: .47 },
+  { size: 6, lap: 12, at: .78 },
+];
+
 const canvas = document.getElementById('rings');
 const ctx = canvas.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -104,11 +118,41 @@ function draw() {
   ctx.restore();
 
   const l = place(line, line.t);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(4 * S, 2.5);
-  ctx.beginPath(); ctx.ellipse(l.x, l.y, line.a * S * l.k, line.b * S * l.k, l.r, 0, TAU); ctx.stroke();
+  const size = Math.max(S, .72) * Math.sqrt(l.k), rim = [[], []];
+  for (let i = 0; i <= 360; i++) {
+    const p = onOrbit(l, i / 360 * TAU), half = mix(orbit.width, p.near) * size / 2;
+    rim[0].push([p.x + p.nx * half, p.y + p.ny * half]);
+    rim[1].push([p.x - p.nx * half, p.y - p.ny * half]);
+  }
+  const { tall } = onOrbit(l, 0), shade = ctx.createLinearGradient(0, l.y - tall, 0, l.y + tall);
+  orbit.fade.forEach((f, i) => shade.addColorStop(i, `rgba(255,255,255,${f})`));
+  ctx.fillStyle = shade;
+  ctx.beginPath();
+  rim.forEach(side => { side.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); });
+  ctx.fill('evenodd');
+
+  // 공 둘레에 배경색 틈을 둬서 선에서 떠 보이게 합니다. 먼 공부터 그립니다.
+  moons.map(m => ({ ...onOrbit(l, m.angle), size: m.size })).sort((a, b) => a.near - b.near).forEach(p => {
+    const radius = p.size * mix(orbit.zoom, p.near) * size;
+    ctx.beginPath(); ctx.arc(p.x, p.y, radius + 4 * size, 0, TAU); ctx.fillStyle = '#4749f4'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+  });
+}
+
+const mix = ([far, near], t) => far + (near - far) * t;
+
+// 흰 원 위 한 점의 위치, 바깥 방향, 가까운 정도(0 멀다 ~ 1 가깝다)
+function onOrbit(l, angle) {
+  const a = line.a * S * l.k, b = line.b * S * l.k, c = Math.cos(angle), s = Math.sin(angle), C = Math.cos(l.r), N = Math.sin(l.r);
+  const len = Math.hypot(b * c, a * s), y = a * c * N + b * s * C, tall = Math.hypot(a * N, b * C);
+  return {
+    x: l.x + a * c * C - b * s * N, y: l.y + y, tall, near: (y / tall + 1) / 2,
+    nx: (b * c * C - a * s * N) / len, ny: (b * c * N + a * s * C) / len,
+  };
 }
 
 line.t = words.t = line.spin = words.spin = 0;
+moons.forEach(m => { m.angle = m.at * TAU; });
 let time = 0, last = 0, seen = true, running = false;
 function frame(now) {
   if (still.matches || !seen) { last = 0; running = false; return; }
@@ -118,6 +162,8 @@ function frame(now) {
     const ease = Math.min(1, .1 + time / 2.5); // 천천히 출발
     advance(line, dt * ease);
     advance(words, dt * ease);
+    const l = place(line, line.t);
+    for (const m of moons) m.angle += dt * ease / m.lap * TAU * mix(orbit.pace, onOrbit(l, m.angle).near);
     bounce(dt);
   }
   last = now;
