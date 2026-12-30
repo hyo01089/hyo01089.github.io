@@ -148,9 +148,9 @@ const WAIT = 1;     // 처음 공이 떨어지기 전 기다리는 시간(초)
 
 const title = document.getElementById('swap');
 const ball = document.getElementById('ball');
-const slots = [...title.querySelectorAll('i')];
+const hit = makeSwap(title);
 const STEPS = [0, 1, 2, 3, 2, 1]; // 공이 밟는 글자 순서
-let word = 0, step = 0, air = -WAIT, first = true, em, wide;
+let step = 0, air = -WAIT, first = true, em, wide;
 
 new ResizeObserver(() => {
   em = parseFloat(getComputedStyle(title).fontSize);
@@ -178,7 +178,11 @@ function bounce(dt) {
   ball.style.transform = `translate(${x}px, ${y}px) translateX(-50%) scale(${1 / sy}, ${sy})`;
 }
 
-function hit(at) {
+// el 안의 네 글자를 다음 단어로 바꾸는 함수를 만듭니다. at = 먼저 눌리는 글자.
+function makeSwap(el) {
+  const slots = [...el.querySelectorAll('i')];
+  let word = 0;
+  return at => {
   word = (word + 1) % WORDS.length;
   slots.forEach((slot, i) => {
     const old = slot.lastElementChild, c = WORDS[word][i], far = Math.abs(i - at);
@@ -196,4 +200,55 @@ function hit(at) {
     next.animate([{ transform: 'scaleY(.15)', opacity: 0 }, { transform: 'scaleY(.15)', opacity: 0, offset: .2 }, { transform: 'scaleY(1.14)', opacity: 1, offset: .6 }, { transform: 'scaleY(.97)', offset: .82 }, { transform: 'none', opacity: 1 }], o)
       .finished.finally(() => { old.remove(); slot.className = ''; });
   });
+  };
 }
+
+// ── 레쥬메: 단어 바꾸기와 MISSION 붓칠 ──
+const EVERY = 1800;  // 레쥬메 문구가 바뀌는 간격(ms)
+const PAINT = 3600;  // 붓칠 전체 시간(ms)
+
+// 원본 붓칠 모양에서 되짚은 획. [끝점 x, y, 휘는 정도]
+const STROKES = [[120, 789], [270, 679, 10], [167, 832, 8], [353, 686, 12], [225, 856, 8], [450, 673, 16], [290, 891, 10], [522, 712, 14], [537, 720, 0], [406, 881, 8], [553, 788, 10]];
+
+document.querySelectorAll('.intro').forEach(me => {
+  const change = makeSwap(me.querySelector('.swap'));
+  const svg = me.querySelector('.mission'), path = svg.querySelector('path');
+  let on = false, painting = [];
+
+  let d = `M${STROKES[0]}`;
+  const ends = STROKES.slice(1).map(([x, y, bend], i) => {
+    const [px, py] = STROKES[i], len = Math.hypot(x - px, y - py);
+    d += ` Q${(px + x) / 2 - Math.abs(y - py) / len * bend},${(py + y) / 2 - Math.abs(x - px) / len * bend} ${x},${y}`;
+    path.setAttribute('d', d);
+    return path.getTotalLength();
+  });
+  const total = ends[ends.length - 1];
+
+  function paint() {
+    // 획마다 손이 움직이듯: 꺾이는 곳에서 느려지고 가운데서 빨라집니다. 긴 획은 조금 더 오래.
+    const time = ends.map((e, i) => (e - (ends[i - 1] || 0)) ** .7);
+    const sum = time.reduce((a, b) => a + b);
+    let at = 0;
+    const easing = 'cubic-bezier(.5,.05,.4,.95)';
+    const keys = [{ strokeDashoffset: total, offset: 0, easing }, ...ends.map((e, i) => {
+      at += time[i] / sum;
+      return { strokeDashoffset: total - e, offset: Math.min(at, 1), easing };
+    })];
+    path.style.strokeDasharray = `${total} ${total}`;
+    svg.classList.remove('wait');
+    painting = [
+      path.animate(keys, { duration: PAINT, fill: 'both' }),
+      // 다 칠한 뒤 물감이 번지듯 원본 가장자리까지 채웁니다.
+      path.animate([{ strokeWidth: '79px' }, { strokeWidth: '140px' }], { delay: PAINT - 100, duration: 600, easing: 'ease-out', fill: 'both' }),
+    ];
+  }
+
+  if (!still.matches) svg.classList.add('wait');
+  new IntersectionObserver(([e]) => {
+    if (still.matches) { svg.classList.remove('wait'); return; }
+    if (e.intersectionRatio > .6 && svg.classList.contains('wait')) paint();
+    if (!e.isIntersecting) { painting.forEach(a => a.cancel()); svg.classList.add('wait'); } // 다시 오면 다시 칠합니다
+  }, { threshold: [0, .65] }).observe(svg);
+  new IntersectionObserver(([e]) => { on = e.isIntersecting; }).observe(me);
+  setInterval(() => { if (on && !still.matches && !document.hidden) change(0); }, EVERY);
+});
